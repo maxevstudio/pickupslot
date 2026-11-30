@@ -78,18 +78,27 @@ function pickupslot_widget() {
 				<textarea id="pickupslot-consigne" name="consigne" rows="2" class="widefat" placeholder="Ex. : munissez-vous de votre numéro de commande et d'une pièce d'identité."><?php echo esc_textarea( $r['consigne'] ); ?></textarea></p>
 
 			<h3>Jours de retrait et délais de préparation</h3>
-			<table class="pickupslot-table">
-				<thead><tr><th></th><th>Retrait possible</th><th>Commande passée ce jour-là : prête</th></tr></thead>
+			<p>
+				<label for="pickupslot-decompte">Délais comptés en</label>
+				<select id="pickupslot-decompte" name="decompte">
+					<option value="ouvres" <?php selected( $r['decompte'], 'ouvres' ); ?>>jours ouvrés (jours cochés)</option>
+					<option value="calendaires" <?php selected( $r['decompte'], 'calendaires' ); ?>>jours calendaires</option>
+				</select>
+			</p>
+			<table class="pickupslot-table" id="pickupslot-jours">
+				<thead><tr><th>Commande passée le</th><th>Retrait possible</th><th>Préparation</th><th>Premier retrait</th></tr></thead>
 				<tbody>
 				<?php foreach ( pickupslot_jours() as $n => $nom ) : ?>
 					<tr>
 						<th scope="row"><?php echo esc_html( $nom ); ?></th>
 						<td><input type="checkbox" name="ouverts[]" value="<?php echo (int) $n; ?>" <?php checked( in_array( $n, array_map( 'intval', $r['ouverts'] ), true ) ); ?>></td>
-						<td><input type="number" min="0" max="30" name="delais[<?php echo (int) $n; ?>]" value="<?php echo (int) ( isset( $r['delais'][ $n ] ) ? $r['delais'][ $n ] : 1 ); ?>"> jour(s) plus tard</td>
+						<td><input type="number" min="0" max="30" name="delais[<?php echo (int) $n; ?>]" value="<?php echo (int) ( isset( $r['delais'][ $n ] ) ? $r['delais'][ $n ] : 1 ); ?>"> j</td>
+						<td class="pickupslot-premier" data-jour="<?php echo (int) $n; ?>">—</td>
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
 			</table>
+			<p class="description">« Premier retrait » : premier jour proposé au client pour une commande passée ce jour-là (avant l'heure limite, hors fermetures exceptionnelles). J+2 = deux jours plus tard. En jours ouvrés, seuls les jours cochés comptent (hors fermetures) et une commande passée un jour non coché part du jour coché suivant.</p>
 			<p>Le client peut choisir parmi les <input type="number" min="1" max="60" name="fenetre" value="<?php echo (int) $r['fenetre']; ?>" class="pickupslot-court"> jours qui suivent le premier jour possible.</p>
 			<p>
 				Heure limite de commande : <input type="time" name="limite" value="<?php echo esc_attr( $r['limite'] ); ?>">
@@ -203,6 +212,7 @@ add_action( 'admin_post_pickupslot_enregistrer', function () {
 	foreach ( array_keys( pickupslot_jours() ) as $n ) {
 		$r['delais'][ $n ] = max( 0, min( 30, (int) ( isset( $delais[ $n ] ) ? $delais[ $n ] : 1 ) ) );
 	}
+	$r['decompte'] = isset( $_POST['decompte'] ) && 'ouvres' === $_POST['decompte'] ? 'ouvres' : 'calendaires';
 	$r['fenetre'] = max( 1, min( 60, (int) ( isset( $_POST['fenetre'] ) ? $_POST['fenetre'] : 10 ) ) );
 	$limite       = isset( $_POST['limite'] ) ? sanitize_text_field( wp_unslash( $_POST['limite'] ) ) : '';
 	$r['limite']  = preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $limite ) ? $limite : '';

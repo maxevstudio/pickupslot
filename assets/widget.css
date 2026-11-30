@@ -24,3 +24,4 @@
 .pickupslot-plage + .pickupslot-plage { opacity: .75; }
 .pickupslot-plage:focus-within { opacity: 1; }
 .pickupslot-horaires input[type=time] { width: auto; min-width: 0; }
+.pickupslot-premier { font-weight: 600; white-space: nowrap; }

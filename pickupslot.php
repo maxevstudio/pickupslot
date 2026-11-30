@@ -3,7 +3,7 @@
  * Plugin Name:       Pickup Slot
  * Plugin URI:        https://github.com/maxevstudio/pickupslot
  * Description:       Click & Collect pour WooCommerce : jour et lieu de retrait au passage de commande (délais de préparation, jours de fermeture, congés), réglés depuis un widget du tableau de bord.
- * Version:           2.1.3
+ * Version:           2.2.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PICKUPSLOT_VERSION', '2.1.3' );
+define( 'PICKUPSLOT_VERSION', '2.2.0' );
 define( 'PICKUPSLOT_FILE', __FILE__ );
 define( 'PICKUPSLOT_BASENAME', plugin_basename( __FILE__ ) );
 define( 'PICKUPSLOT_URL', plugin_dir_url( __FILE__ ) );
@@ -62,6 +62,10 @@ function pickupslot_defaut() {
 		'ouverts'    => array( 1, 2, 3, 4, 5, 6, 7 ),
 		// Délai de préparation (en jours) selon le jour où la commande est passée.
 		'delais'     => array( 1 => 1, 2 => 1, 3 => 1, 4 => 1, 5 => 1, 6 => 1, 7 => 1 ),
+		// Délais comptés en jours calendaires ('calendaires') ou en jours de retrait possibles ('ouvres') :
+		// en « ouvres », les jours non cochés et les fermetures ne comptent pas, et une commande passée
+		// un jour fermé part du jour ouvert suivant.
+		'decompte'   => 'calendaires',
 		'fenetre'    => 10,
 		// Après cette heure (HH:MM), la commande compte comme passée le lendemain. Vide = pas d'heure limite.
 		'limite'     => '',
@@ -137,8 +141,23 @@ function pickupslot_dates( $maintenant = null, $r = null ) {
 	if ( $r['limite'] && $maintenant->format( 'H:i' ) >= $r['limite'] ) {
 		$auj = $auj->modify( '+1 day' );
 	}
-	$delai = (int) ( isset( $r['delais'][ (int) $auj->format( 'N' ) ] ) ? $r['delais'][ (int) $auj->format( 'N' ) ] : 1 );
-	$debut = $auj->modify( '+' . max( 0, $delai ) . ' days' );
+	$delai = max( 0, (int) ( isset( $r['delais'][ (int) $auj->format( 'N' ) ] ) ? $r['delais'][ (int) $auj->format( 'N' ) ] : 1 ) );
+	if ( 'ouvres' === $r['decompte'] ) {
+		// Jour de départ = premier jour ouvert ; puis on avance d'un jour ouvert par jour de délai.
+		$debut = $auj;
+		$garde = 0;
+		while ( '' !== pickupslot_fermeture( $debut, $r ) && $garde++ < 366 ) {
+			$debut = $debut->modify( '+1 day' );
+		}
+		for ( $n = 0; $n < $delai && $garde < 366; $garde++ ) {
+			$debut = $debut->modify( '+1 day' );
+			if ( '' === pickupslot_fermeture( $debut, $r ) ) {
+				$n++;
+			}
+		}
+	} else {
+		$debut = $auj->modify( '+' . $delai . ' days' );
+	}
 	$dates = array();
 	for ( $i = 0; $i < max( 1, (int) $r['fenetre'] ); $i++ ) {
 		$d = $debut->modify( "+$i days" );

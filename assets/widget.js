@@ -17,6 +17,36 @@
 		l.querySelector('input').focus();
 	});
 
+	/* ---------- Premier jour de retrait, par jour de commande (même calcul que pickupslot_dates()) ---------- */
+	var NOMS = ['', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+	var tableau = champ('pickupslot-jours');
+	var jourDe = function (x) { return ((x - 1) % 7) + 1; };
+	var premiers = function () {
+		var ouverts = {};
+		tableau.querySelectorAll('input[name="ouverts[]"]').forEach(function (c) { ouverts[+c.value] = c.checked; });
+		var ouvres = champ('pickupslot-decompte').value === 'ouvres';
+		var aucun = !Object.keys(ouverts).some(function (k) { return ouverts[k]; });
+		tableau.querySelectorAll('.pickupslot-premier').forEach(function (cel) {
+			var n = +cel.dataset.jour;
+			var delai = Math.max(0, parseInt(tableau.querySelector('input[name="delais[' + n + ']"]').value, 10) || 0);
+			if (aucun) { cel.textContent = 'aucun jour'; return; }
+			var k = 0, c = 0;
+			if (ouvres) {
+				while (!ouverts[jourDe(n + k)]) k++;
+				while (c < delai) { k++; if (ouverts[jourDe(n + k)]) c++; }
+			} else {
+				k = delai;
+				while (!ouverts[jourDe(n + k)]) k++;
+			}
+			var nom = NOMS[jourDe(n + k)];
+			cel.textContent = nom.charAt(0).toUpperCase() + nom.slice(1) + ' (J+' + k + ')';
+		});
+	};
+	tableau.addEventListener('input', premiers);
+	tableau.addEventListener('change', premiers);
+	champ('pickupslot-decompte').addEventListener('change', premiers);
+	premiers();
+
 	/* ---------- Pastilles de fermeture ---------- */
 	var JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 	var MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];

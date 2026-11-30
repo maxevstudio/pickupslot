@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-30
+
+- **Délais en jours ouvrés** (au choix dans le widget, « Délais comptés en ») : seuls les jours de retrait cochés comptent, hors fermetures exceptionnelles, et une commande passée un jour non coché part du jour coché suivant. Ex. du lundi au vendredi, 2 jours : vendredi → mardi, samedi et dimanche → mercredi. Par défaut, les sites existants restent en jours calendaires (comportement inchangé).
+- Colonne **« Premier retrait »** dans le widget : pour chaque jour de commande, le premier jour proposé au client (ex. « Mercredi (J+2) »), recalculée en direct à chaque changement.
+
 ## [2.1.3] - 2026-11-26
 
 - Correctif : la 2.1.2 demandait le manifeste avec l'en-tête « Accept: application/json », auquel github.com répond 404 au lieu de rediriger vers le fichier. Aucune nouvelle version n'était donc vue. Vérifié en local contre la vraie release : une 2.1.1 détecte puis installe la 2.1.2.

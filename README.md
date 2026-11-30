@@ -9,7 +9,7 @@ Le client choisit son jour et son lieu de retrait au passage de commande ; la bo
 - **Widget « Click & Collect »** (capacité `edit_shop_orders`, filtrable par `pickupslot_capacite`) :
   lieux de retrait (nom, adresse avec lien d'itinéraire Google Maps, horaires d'ouverture saisis jour par jour avec deux plages au plus, tous facultatifs sauf le nom),
   une consigne de retrait facultative, jours où le retrait est possible, délai de préparation selon
-  le jour de la commande, nombre de jours proposés, heure limite, fermetures exceptionnelles (jour ou période).
+  le jour de la commande (en jours calendaires ou en jours ouvrés), avec le premier jour de retrait affiché pour chaque jour, nombre de jours proposés, heure limite, fermetures exceptionnelles (jour ou période).
   Un aperçu indique le premier jour de retrait pour une commande passée maintenant.
 - **Passage de commande** (formulaire classique, hook `woocommerce_before_order_notes`) : lieu (choisi d'office
   s'il n'y en a qu'un) et jour de retrait, contrôlés à la validation.
