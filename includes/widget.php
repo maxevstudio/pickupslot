@@ -73,7 +73,7 @@ function pickupslot_widget() {
 				<?php endforeach; ?>
 			</div>
 			<p><button type="button" class="button" id="pickupslot-lieu-ajouter">Ajouter un lieu</button></p>
-			<p class="description">Avec un seul lieu, il est choisi d'office ; à partir de deux, le client choisit dans une liste. L'adresse et les horaires sont repris dans les e-mails de commande et sur la page de confirmation.</p>
+			<p class="description">Avec un seul lieu, il est choisi d'office ; à partir de deux, le client choisit dans une liste. L'adresse et les horaires sont repris dans les e-mails de commande et sur la page de confirmation. Les horaires règlent aussi les jours de retrait : un jour sans horaires = lieu fermé ce jour-là, il n'est pas proposé pour ce lieu (sans aucun horaire saisi, le lieu suit seulement les jours de retrait cochés).</p>
 			<p><label for="pickupslot-consigne">Consigne de retrait (facultatif)</label><br>
 				<textarea id="pickupslot-consigne" name="consigne" rows="2" class="widefat" placeholder="Ex. : munissez-vous de votre numéro de commande et d'une pièce d'identité."><?php echo esc_textarea( $r['consigne'] ); ?></textarea></p>
 

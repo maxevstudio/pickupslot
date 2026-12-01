@@ -3,7 +3,7 @@
  * Plugin Name:       Pickup Slot
  * Plugin URI:        https://github.com/maxevstudio/pickupslot
  * Description:       Click & Collect pour WooCommerce : jour et lieu de retrait au passage de commande (délais de préparation, jours de fermeture, congés), réglés depuis un widget du tableau de bord.
- * Version:           2.2.0
+ * Version:           2.3.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Requires Plugins:  woocommerce
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'PICKUPSLOT_VERSION', '2.2.0' );
+define( 'PICKUPSLOT_VERSION', '2.3.0' );
 define( 'PICKUPSLOT_FILE', __FILE__ );
 define( 'PICKUPSLOT_BASENAME', plugin_basename( __FILE__ ) );
 define( 'PICKUPSLOT_URL', plugin_dir_url( __FILE__ ) );
@@ -128,15 +128,35 @@ function pickupslot_fermeture( DateTimeImmutable $d, $r ) {
 }
 
 /**
+ * Le lieu est-il ouvert ce jour-là, d'après ses horaires ?
+ * Un jour sans plage horaire = lieu fermé ce jour-là. Un lieu sans aucun horaire saisi
+ * suit seulement les jours de retrait cochés (comportement d'avant la 2.3.0).
+ */
+function pickupslot_lieu_ouvert( DateTimeImmutable $d, $lieu ) {
+	if ( ! is_array( $lieu ) || empty( $lieu['horaires'] ) ) {
+		return true;
+	}
+	return ! empty( $lieu['horaires'][ (int) $d->format( 'N' ) ] );
+}
+
+/**
  * Jours de retrait proposés pour une commande passée à $maintenant : à partir de
  * aujourd'hui + délai de préparation du jour, sur une fenêtre de N jours, fermetures exclues.
  * Passé l'heure limite, la commande compte comme passée le lendemain (délai du lendemain compris).
+ * Avec un lieu, seuls ses jours d'ouverture sont gardés : le délai de préparation reste celui
+ * de la boutique (production), le retrait se fait au premier jour où le lieu est ouvert.
  *
+ * @param DateTimeImmutable|null $maintenant
+ * @param array|null             $r    Réglages.
+ * @param array|string|null      $lieu Lieu (tableau ou nom) ; null = sans filtre de lieu.
  * @return string[] Dates au format Y-m-d.
  */
-function pickupslot_dates( $maintenant = null, $r = null ) {
+function pickupslot_dates( $maintenant = null, $r = null, $lieu = null ) {
 	$r          = $r ? $r : pickupslot_reglages();
 	$maintenant = $maintenant ? $maintenant : new DateTimeImmutable( 'now', wp_timezone() );
+	if ( is_string( $lieu ) ) {
+		$lieu = pickupslot_lieu( $lieu, $r );
+	}
 	$auj        = $maintenant->setTime( 0, 0 );
 	if ( $r['limite'] && $maintenant->format( 'H:i' ) >= $r['limite'] ) {
 		$auj = $auj->modify( '+1 day' );
@@ -161,11 +181,25 @@ function pickupslot_dates( $maintenant = null, $r = null ) {
 	$dates = array();
 	for ( $i = 0; $i < max( 1, (int) $r['fenetre'] ); $i++ ) {
 		$d = $debut->modify( "+$i days" );
-		if ( '' === pickupslot_fermeture( $d, $r ) ) {
+		if ( '' === pickupslot_fermeture( $d, $r ) && pickupslot_lieu_ouvert( $d, $lieu ) ) {
 			$dates[] = $d->format( 'Y-m-d' );
 		}
 	}
 	return $dates;
+}
+
+/**
+ * Jours de retrait de chaque lieu : [ nom => [ [ 'Y-m-d', 'Mardi 24 décembre' ], … ] ].
+ */
+function pickupslot_dates_par_lieu( $r = null ) {
+	$r     = $r ? $r : pickupslot_reglages();
+	$liste = array();
+	foreach ( $r['lieux'] as $l ) {
+		$liste[ $l['nom'] ] = array_map( function ( $d ) {
+			return array( $d, pickupslot_libelle_long( $d ) );
+		}, pickupslot_dates( null, $r, $l ) );
+	}
+	return $liste;
 }
 
 /** « Mardi 24 décembre » pour le menu du formulaire. */

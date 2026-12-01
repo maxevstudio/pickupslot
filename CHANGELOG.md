@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-01
+
+- **Jours de retrait selon le lieu** : les horaires d'un lieu ne servent plus seulement à l'affichage. Un jour sans horaires = lieu fermé ce jour-là : il n'est pas proposé pour ce lieu. Le délai de préparation reste celui de la boutique ; le retrait tombe au premier jour où le lieu est ouvert (ex. commande le mardi, J+1, lieu fermé mardi et mercredi → jeudi). Un lieu sans aucun horaire suit les jours de retrait cochés, comme avant.
+- Au passage de commande, la liste des jours se met à jour quand le client change de lieu (« Choisissez d'abord un lieu » tant qu'aucun lieu n'est choisi). La validation refuse un jour où le lieu choisi est fermé.
+
 ## [2.2.0] - 2026-11-30
 
 - **Délais en jours ouvrés** (au choix dans le widget, « Délais comptés en ») : seuls les jours de retrait cochés comptent, hors fermetures exceptionnelles, et une commande passée un jour non coché part du jour coché suivant. Ex. du lundi au vendredi, 2 jours : vendredi → mardi, samedi et dimanche → mercredi. Par défaut, les sites existants restent en jours calendaires (comportement inchangé).

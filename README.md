@@ -12,7 +12,8 @@ Le client choisit son jour et son lieu de retrait au passage de commande ; la bo
   le jour de la commande (en jours calendaires ou en jours ouvrés), avec le premier jour de retrait affiché pour chaque jour, nombre de jours proposés, heure limite, fermetures exceptionnelles (jour ou période).
   Un aperçu indique le premier jour de retrait pour une commande passée maintenant.
 - **Passage de commande** (formulaire classique, hook `woocommerce_before_order_notes`) : lieu (choisi d'office
-  s'il n'y en a qu'un) et jour de retrait, contrôlés à la validation.
+  s'il n'y en a qu'un) et jour de retrait, contrôlés à la validation. Les jours proposés suivent les jours d'ouverture
+  du lieu choisi (horaires du lieu) : la liste change avec le lieu.
 - **Commande** : métas `_pickupslot_date` (AAAA-MM-JJ) et `_pickupslot_location`. Affichage dans le récapitulatif,
   les e-mails, le compte client, la fiche commande (jour modifiable) et une colonne « Retrait » de la liste des commandes.
 - **Encart « Retrait de votre commande »** dans les e-mails WooCommerce (HTML et texte) et sur la page de confirmation :

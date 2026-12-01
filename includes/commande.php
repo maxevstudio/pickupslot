@@ -13,24 +13,29 @@ if ( ! defined( 'ABSPATH' ) ) {
  * ========================================================================= */
 
 add_action( 'woocommerce_before_order_notes', function () {
-	$r     = pickupslot_reglages();
-	$dates = pickupslot_dates( null, $r );
-	$lieux = pickupslot_noms_lieux( $r );
+	$r          = pickupslot_reglages();
+	$lieux      = pickupslot_noms_lieux( $r );
+	$par_lieu   = pickupslot_dates_par_lieu( $r );
+	$plusieurs  = count( $lieux ) > 1;
+	$lieu_choisi = $plusieurs ? (string) WC()->checkout()->get_value( 'pickupslot_lieu' ) : $lieux[0];
+	if ( ! isset( $par_lieu[ $lieu_choisi ] ) ) {
+		$lieu_choisi = '';
+	}
 
-	echo '<div id="pickupslot-retrait" class="pickupslot-retrait"><h3>Retrait de commande</h3>';
+	echo '<div id="pickupslot-retrait" class="pickupslot-retrait" data-dates="' . esc_attr( wp_json_encode( $par_lieu ) ) . '"><h3>Retrait de commande</h3>';
 
-	if ( ! $dates ) {
+	if ( ! array_filter( $par_lieu ) ) {
 		echo '<p class="woocommerce-info">Aucun créneau de retrait n\'est disponible pour le moment. Merci de réessayer plus tard.</p></div>';
 		return;
 	}
 
-	if ( count( $lieux ) > 1 ) {
+	if ( $plusieurs ) {
 		woocommerce_form_field( 'pickupslot_lieu', array(
 			'type'     => 'select',
 			'label'    => 'Lieu de retrait',
 			'required' => true,
 			'options'  => array( '' => 'Choisissez un lieu' ) + array_combine( $lieux, $lieux ),
-		), WC()->checkout()->get_value( 'pickupslot_lieu' ) );
+		), $lieu_choisi );
 	} else {
 		$l = $r['lieux'][0];
 		echo '<p class="form-row form-row-wide pickupslot-lieu-unique"><label>Lieu de retrait</label><strong>' . esc_html( $l['nom'] ) . '</strong>';
@@ -43,9 +48,10 @@ add_action( 'woocommerce_before_order_notes', function () {
 		echo '</p>';
 	}
 
-	$options = array( '' => 'Choisissez un jour' );
-	foreach ( $dates as $d ) {
-		$options[ $d ] = pickupslot_libelle_long( $d );
+	// Les jours dépendent du lieu : sans lieu choisi, la liste attend le choix du lieu.
+	$options = array( '' => $lieu_choisi ? 'Choisissez un jour' : 'Choisissez d\'abord un lieu' );
+	foreach ( $lieu_choisi ? $par_lieu[ $lieu_choisi ] : array() as $d ) {
+		$options[ $d[0] ] = $d[1];
 	}
 	woocommerce_form_field( 'pickupslot_date', array(
 		'type'     => 'select',
@@ -54,20 +60,57 @@ add_action( 'woocommerce_before_order_notes', function () {
 		'options'  => $options,
 	), WC()->checkout()->get_value( 'pickupslot_date' ) );
 
+	if ( $plusieurs ) {
+		// Recalcule la liste des jours quand le lieu change (jours d'ouverture propres à chaque lieu).
+		?>
+		<script>
+		( function () {
+			var bloc = document.getElementById( 'pickupslot-retrait' );
+			var lieu = document.getElementById( 'pickupslot_lieu' );
+			var jour = document.getElementById( 'pickupslot_date' );
+			if ( ! bloc || ! lieu || ! jour ) {
+				return;
+			}
+			var dates = JSON.parse( bloc.getAttribute( 'data-dates' ) || '{}' );
+			function majJours() {
+				var avant = jour.value;
+				var liste = dates[ lieu.value ] || [];
+				jour.options.length = 0;
+				jour.add( new Option( lieu.value ? 'Choisissez un jour' : 'Choisissez d\'abord un lieu', '' ) );
+				liste.forEach( function ( d ) {
+					jour.add( new Option( d[1], d[0] ) );
+				} );
+				jour.value = liste.some( function ( d ) { return d[0] === avant; } ) ? avant : '';
+				if ( window.jQuery ) {
+					window.jQuery( jour ).trigger( 'change' );
+				}
+			}
+			if ( window.jQuery ) {
+				window.jQuery( lieu ).on( 'change', majJours );
+			} else {
+				lieu.addEventListener( 'change', majJours );
+			}
+		} )();
+		</script>
+		<?php
+	}
+
 	echo '</div>';
 } );
 
 add_action( 'woocommerce_after_checkout_validation', function ( $data, $errors ) {
-	$date = isset( $_POST['pickupslot_date'] ) ? sanitize_text_field( wp_unslash( $_POST['pickupslot_date'] ) ) : '';
-	if ( ! in_array( $date, pickupslot_dates(), true ) ) {
-		$errors->add( 'pickupslot_date', '<strong>Jour de retrait</strong> : merci de choisir un jour dans la liste.' );
-	}
 	$lieux = pickupslot_noms_lieux();
+	$lieu  = $lieux[0];
 	if ( count( $lieux ) > 1 ) {
 		$lieu = isset( $_POST['pickupslot_lieu'] ) ? sanitize_text_field( wp_unslash( $_POST['pickupslot_lieu'] ) ) : '';
 		if ( ! in_array( $lieu, $lieux, true ) ) {
 			$errors->add( 'pickupslot_lieu', '<strong>Lieu de retrait</strong> : merci de choisir un lieu dans la liste.' );
+			$lieu = null;
 		}
+	}
+	$date = isset( $_POST['pickupslot_date'] ) ? sanitize_text_field( wp_unslash( $_POST['pickupslot_date'] ) ) : '';
+	if ( ! in_array( $date, pickupslot_dates( null, null, $lieu ), true ) ) {
+		$errors->add( 'pickupslot_date', '<strong>Jour de retrait</strong> : merci de choisir un jour où ce lieu est ouvert.' );
 	}
 }, 10, 2 );
 

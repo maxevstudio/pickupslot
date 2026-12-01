@@ -3,7 +3,7 @@ Contributors: maxev
 Requires at least: 6.5
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 License: GPL-2.0-or-later
 
 Click & Collect pour WooCommerce : jour et lieu de retrait au passage de commande, réglés depuis un widget du tableau de bord.
