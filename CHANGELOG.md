@@ -4,6 +4,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-07
+
+- **Paiement express (Apple Pay, Google Pay, Link) pris en charge** : ces boutons créent la commande par la Store API, sans envoyer le formulaire, et passaient donc sans jour ni lieu de retrait (vu sur Aurile le 2026-12-04). Le lieu et le jour sont désormais déclarés à WooCommerce comme champs obligatoires de la commande (groupe `pickupslot`, non affiché par les gabarits) : Stripe les lit dans le formulaire et les transmet avec le paiement express.
+- **Garde Store API** : toute commande créée par la Store API sans lieu et jour valides est refusée avant le paiement (depuis le panier, Stripe propose alors un lien vers la page de commande). Lieu et jour sont enregistrés dans les métas habituelles ; les champs bruts recopiés par Stripe sont retirés. Rien n'est bloqué si le passage de commande en blocs est actif (non pris en charge).
+- Page de commande : les boutons express restent grisés, avec « Choisissez d'abord votre lieu et votre jour de retrait pour payer en un clic », tant que le choix n'est pas fait ; un clic amène au bloc « Retrait de commande ».
+- Formulaire classique : un champ vide donne le message natif de WooCommerce (« … est obligatoire »), sans doublon.
+
 ## [2.3.0] - 2026-12-01
 
 - **Jours de retrait selon le lieu** : les horaires d'un lieu ne servent plus seulement à l'affichage. Un jour sans horaires = lieu fermé ce jour-là : il n'est pas proposé pour ce lieu. Le délai de préparation reste celui de la boutique ; le retrait tombe au premier jour où le lieu est ouvert (ex. commande le mardi, J+1, lieu fermé mardi et mercredi → jeudi). Un lieu sans aucun horaire suit les jours de retrait cochés, comme avant.

@@ -20,6 +20,7 @@ Le client choisit son jour et son lieu de retrait au passage de commande ; la bo
   jour, lieu, adresse, itinéraire, horaires, consigne. Sans style propre, il prend la charte des e-mails WooCommerce.
   Le lieu est retrouvé par son nom : renommer un lieu prive les anciennes commandes de son adresse dans l'encart.
 - Compatible HPOS. Le passage de commande en **blocs** n'est pas pris en charge (il faut le formulaire classique).
+- Paiement express Stripe (Apple Pay, Google Pay, Link) : à placer sur la **page de commande** seulement. Le lieu et le jour y sont repris du formulaire ; depuis le panier ou la page produit, la commande est refusée (pas de retrait choisi).
 
 ## Reprise depuis le MU-plugin Balicco
 

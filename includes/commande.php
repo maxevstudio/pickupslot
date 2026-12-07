@@ -98,21 +98,198 @@ add_action( 'woocommerce_before_order_notes', function () {
 	echo '</div>';
 } );
 
-add_action( 'woocommerce_after_checkout_validation', function ( $data, $errors ) {
-	$lieux = pickupslot_noms_lieux();
-	$lieu  = $lieux[0];
+/**
+ * Erreurs de retrait pour un lieu et un jour saisis (vide = aucune erreur).
+ *
+ * @param string $lieu Nom du lieu (ignoré s'il n'y a qu'un lieu).
+ * @param string $date Jour au format Y-m-d.
+ * @param bool   $vides Signaler aussi les champs vides (sinon WooCommerce s'en charge : champs déclarés obligatoires).
+ * @return string[]
+ */
+function pickupslot_erreurs_retrait( $lieu, $date, $vides = true ) {
+	$erreurs = array();
+	$lieux   = pickupslot_noms_lieux();
 	if ( count( $lieux ) > 1 ) {
-		$lieu = isset( $_POST['pickupslot_lieu'] ) ? sanitize_text_field( wp_unslash( $_POST['pickupslot_lieu'] ) ) : '';
-		if ( ! in_array( $lieu, $lieux, true ) ) {
-			$errors->add( 'pickupslot_lieu', '<strong>Lieu de retrait</strong> : merci de choisir un lieu dans la liste.' );
-			$lieu = null;
+		if ( '' === $lieu && ! $vides ) {
+			return array();
 		}
+		if ( ! in_array( $lieu, $lieux, true ) ) {
+			return array( '<strong>Lieu de retrait</strong> : merci de choisir un lieu dans la liste.' );
+		}
+	} else {
+		$lieu = $lieux[0];
 	}
-	$date = isset( $_POST['pickupslot_date'] ) ? sanitize_text_field( wp_unslash( $_POST['pickupslot_date'] ) ) : '';
+	if ( '' === $date && ! $vides ) {
+		return array();
+	}
 	if ( ! in_array( $date, pickupslot_dates( null, null, $lieu ), true ) ) {
-		$errors->add( 'pickupslot_date', '<strong>Jour de retrait</strong> : merci de choisir un jour où ce lieu est ouvert.' );
+		$erreurs[] = '<strong>Jour de retrait</strong> : merci de choisir un jour où ce lieu est ouvert.';
+	}
+	return $erreurs;
+}
+
+add_action( 'woocommerce_after_checkout_validation', function ( $data, $errors ) {
+	$lieu = isset( $_POST['pickupslot_lieu'] ) ? sanitize_text_field( wp_unslash( $_POST['pickupslot_lieu'] ) ) : '';
+	$date = isset( $_POST['pickupslot_date'] ) ? sanitize_text_field( wp_unslash( $_POST['pickupslot_date'] ) ) : '';
+	// Champ vide : WooCommerce affiche déjà « … est un champ obligatoire » (champs déclarés plus bas).
+	foreach ( pickupslot_erreurs_retrait( $lieu, $date, false ) as $i => $message ) {
+		$errors->add( 'pickupslot_' . $i, $message );
 	}
 }, 10, 2 );
+
+/* =========================================================================
+ * Paiement express (Apple Pay, Google Pay, Link…) et Store API
+ *
+ * Les boutons express créent la commande par la Store API, sans envoyer le formulaire.
+ * Stripe reprend les champs du formulaire à condition qu'ils soient déclarés à WooCommerce :
+ * on les déclare dans un groupe « pickupslot », que les gabarits n'affichent pas
+ * (l'affichage reste celui de woocommerce_before_order_notes ci-dessus).
+ * ========================================================================= */
+
+add_filter( 'woocommerce_checkout_fields', function ( $champs ) {
+	if ( count( pickupslot_noms_lieux() ) > 1 ) {
+		$champs['pickupslot']['pickupslot_lieu'] = array(
+			'type'     => 'text',
+			'label'    => 'Lieu de retrait',
+			'required' => true,
+		);
+	}
+	$champs['pickupslot']['pickupslot_date'] = array(
+		'type'     => 'text',
+		'label'    => 'Jour de retrait',
+		'required' => true,
+	);
+	return $champs;
+}, 20 );
+
+/** Passage de commande en blocs : non pris en charge, on n'y bloque rien. */
+function pickupslot_commande_en_blocs() {
+	if ( is_callable( array( '\Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils', 'is_checkout_block_default' ) ) ) {
+		return \Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils::is_checkout_block_default();
+	}
+	return has_block( 'woocommerce/checkout', wc_get_page_id( 'checkout' ) );
+}
+
+/**
+ * Toute commande créée par la Store API (paiement express) doit avoir un lieu et un jour valides :
+ * sinon elle est refusée avant le paiement. Lieu et jour viennent des données du formulaire
+ * transmises par Stripe (extension « wc-stripe/express-checkout »).
+ */
+add_action( 'woocommerce_store_api_checkout_update_order_from_request', function ( $order, $request ) {
+	if ( pickupslot_commande_en_blocs() ) {
+		return;
+	}
+	$extensions = (array) $request->get_param( 'extensions' );
+	$json       = $extensions['wc-stripe/express-checkout']['custom_checkout_data'] ?? '';
+	$donnees    = is_string( $json ) && '' !== $json ? json_decode( $json, true ) : array();
+	$donnees    = is_array( $donnees ) ? $donnees : array();
+
+	$lieu = sanitize_text_field( (string) ( $donnees['pickupslot_lieu'] ?? '' ) );
+	$date = sanitize_text_field( (string) ( $donnees['pickupslot_date'] ?? '' ) );
+
+	$erreurs = '' === $date
+		? array( 'Choisissez votre lieu et votre jour de retrait sur la page de commande avant de payer.' )
+		: pickupslot_erreurs_retrait( $lieu, $date );
+	if ( $erreurs ) {
+		throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+			'pickupslot_retrait',
+			wp_strip_all_tags( implode( "\n", $erreurs ) ), // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			400,
+			$donnees ? array() : array( 'link_to_checkout' => true ) // Depuis le panier : Stripe propose un lien vers la page de commande.
+		);
+	}
+
+	$lieux = pickupslot_noms_lieux();
+	$order->update_meta_data( '_pickupslot_date', $date );
+	$order->update_meta_data( '_pickupslot_location', count( $lieux ) > 1 ? $lieu : $lieux[0] );
+	// Stripe recopie aussi les champs bruts : on ne garde que nos métas.
+	$order->delete_meta_data( 'pickupslot_date' );
+	$order->delete_meta_data( 'pickupslot_lieu' );
+}, 20, 2 );
+
+/**
+ * Page de commande : les boutons express restent inactifs tant que le lieu et le jour
+ * ne sont pas choisis (un clic amène au bloc « Retrait de commande »).
+ */
+add_action( 'wp_footer', function () {
+	if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || is_order_received_page() ) {
+		return;
+	}
+	?>
+	<style>
+	.pickupslot-express-attente { position: relative; }
+	.pickupslot-express-attente > :not(.pickupslot-express-voile):not(.pickupslot-express-info) { opacity: .4; pointer-events: none; }
+	.pickupslot-express-voile { position: absolute; inset: 0; z-index: 5; cursor: pointer; }
+	.pickupslot-express-info { margin: .5em 0 0; text-align: center; font-size: .9em; }
+	</style>
+	<script>
+	( function () {
+		var selecteur = '#wc-stripe-express-checkout-element';
+		function champ( nom ) {
+			return document.querySelector( 'form[name="checkout"] [name="' + nom + '"]' );
+		}
+		function choisi() {
+			var jour = champ( 'pickupslot_date' );
+			var lieu = champ( 'pickupslot_lieu' );
+			return !! ( jour && jour.value && ( ! lieu || lieu.value ) );
+		}
+		function maj() {
+			var bloc = document.querySelector( selecteur );
+			if ( ! bloc ) {
+				return;
+			}
+			var cadre = bloc.parentNode.classList.contains( 'pickupslot-express-cadre' ) ? bloc.parentNode : null;
+			if ( ! cadre ) {
+				cadre = document.createElement( 'div' );
+				cadre.className = 'pickupslot-express-cadre';
+				bloc.parentNode.insertBefore( cadre, bloc );
+				cadre.appendChild( bloc );
+				var voile = document.createElement( 'div' );
+				voile.className = 'pickupslot-express-voile';
+				voile.setAttribute( 'role', 'button' );
+				voile.setAttribute( 'aria-label', 'Choisissez d\'abord votre lieu et votre jour de retrait' );
+				voile.addEventListener( 'click', function () {
+					var retrait = document.getElementById( 'pickupslot-retrait' );
+					if ( retrait ) {
+						retrait.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+						var vide = [ champ( 'pickupslot_lieu' ), champ( 'pickupslot_date' ) ].filter( function ( c ) { return c && ! c.value; } )[ 0 ];
+						if ( vide ) {
+							setTimeout( function () { vide.focus(); }, 400 );
+						}
+					}
+				} );
+				cadre.appendChild( voile );
+				var info = document.createElement( 'p' );
+				info.className = 'pickupslot-express-info';
+				info.textContent = 'Choisissez d\'abord votre lieu et votre jour de retrait pour payer en un clic.';
+				cadre.appendChild( info );
+			}
+			// Aucun bouton affiché (navigateur sans portefeuille) : pas de message.
+			var attente = ! choisi();
+			var visible = bloc.offsetHeight > 0;
+			cadre.classList.toggle( 'pickupslot-express-attente', attente );
+			cadre.querySelector( '.pickupslot-express-voile' ).style.display = attente && visible ? '' : 'none';
+			cadre.querySelector( '.pickupslot-express-info' ).style.display = attente && visible ? '' : 'none';
+			if ( ! bloc.pickupslotObserve && window.MutationObserver ) {
+				bloc.pickupslotObserve = true;
+				new MutationObserver( function () { setTimeout( maj, 50 ); } ).observe( bloc, { attributes: true, childList: true, subtree: true } );
+			}
+		}
+		document.addEventListener( 'change', function ( e ) {
+			if ( e.target && /^pickupslot_/.test( e.target.name || '' ) ) {
+				maj();
+			}
+		} );
+		if ( window.jQuery ) {
+			window.jQuery( document.body ).on( 'updated_checkout', maj );
+			window.jQuery( document ).on( 'change', '[name^="pickupslot_"]', maj );
+		}
+		document.addEventListener( 'DOMContentLoaded', maj );
+		window.addEventListener( 'load', maj );
+	} )();
+	</script>
+	<?php
+}, 50 );
 
 add_action( 'woocommerce_checkout_create_order', function ( $order ) {
 	if ( empty( $_POST['pickupslot_date'] ) ) {
