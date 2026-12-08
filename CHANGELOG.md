@@ -4,6 +4,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-08
+
+- **Fermetures exceptionnelles** : une date choisie sans cliquer sur « Ajouter » était perdue à l'enregistrement (« Réglages enregistrés » affiché quand même). Elle est désormais ajoutée automatiquement au clic sur « Enregistrer » (signalé par Balicco).
+- **Enregistrement jamais bloqué par le navigateur** : une date passée ou mal saisie dans les champs de fermeture, ou une heure incomplète dans les horaires (repliés, donc sans message visible), empêchait l'envoi du formulaire sans rien dire. Le formulaire n'est plus validé par le navigateur : le serveur ignore déjà les valeurs invalides.
+
 ## [2.4.0] - 2026-12-07
 
 - **Paiement express (Apple Pay, Google Pay, Link) pris en charge** : ces boutons créent la commande par la Store API, sans envoyer le formulaire, et passaient donc sans jour ni lieu de retrait (vu sur Aurile le 2026-12-04). Le lieu et le jour sont désormais déclarés à WooCommerce comme champs obligatoires de la commande (groupe `pickupslot`, non affiché par les gabarits) : Stripe les lit dans le formulaire et les transmet avec le paiement express.

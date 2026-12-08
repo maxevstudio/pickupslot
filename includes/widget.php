@@ -56,7 +56,7 @@ function pickupslot_widget() {
 			<?php endif; ?>
 		</p>
 
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" id="pickupslot-formulaire" novalidate>
 			<input type="hidden" name="action" value="pickupslot_enregistrer">
 			<?php wp_nonce_field( 'pickupslot_enregistrer' ); ?>
 

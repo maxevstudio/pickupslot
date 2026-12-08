@@ -65,9 +65,9 @@
 		if (ev.target.classList.contains('pickupslot-pastille-x')) ev.target.parentNode.remove();
 	});
 
-	var ajouter = function () {
+	var ajouter = function (enregistrement) {
 		var debut = champ('pickupslot-f-debut').value, fin = champ('pickupslot-f-fin').value, motif = champ('pickupslot-f-motif').value.trim();
-		if (!debut) { champ('pickupslot-f-debut').focus(); return; }
+		if (!debut) { if (!enregistrement) champ('pickupslot-f-debut').focus(); return; }
 		if (fin && fin < debut) { var x = debut; debut = fin; fin = x; }
 		if (fin === debut) fin = '';
 		if (boite.querySelector('.pickupslot-pastille[data-debut="' + debut + '"]')) { champ('pickupslot-f-debut').value = ''; return; }
@@ -85,10 +85,12 @@
 		var suivante = [].find.call(boite.querySelectorAll('.pickupslot-pastille'), function (el) { return el.dataset.debut > debut; });
 		boite.insertBefore(p, suivante || null);
 		champ('pickupslot-f-debut').value = ''; champ('pickupslot-f-fin').value = ''; champ('pickupslot-f-motif').value = '';
-		champ('pickupslot-f-debut').focus();
+		if (!enregistrement) champ('pickupslot-f-debut').focus();
 	};
-	champ('pickupslot-f-ajouter').addEventListener('click', ajouter);
+	champ('pickupslot-f-ajouter').addEventListener('click', function () { ajouter(false); });
+	// Une date choisie sans cliquer sur « Ajouter » est ajoutée à l'enregistrement, au lieu d'être perdue.
+	champ('pickupslot-formulaire').addEventListener('submit', function () { ajouter(true); });
 	['pickupslot-f-debut', 'pickupslot-f-fin', 'pickupslot-f-motif'].forEach(function (id) {
-		champ(id).addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); ajouter(); } });
+		champ(id).addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); ajouter(false); } });
 	});
 })();
